@@ -1,0 +1,18 @@
+# Virtual environment
+handsfree_env/
+.env_ditado/
+
+# Logs and temp files
+*.log
+*.wav
+/tmp/
+
+# IA Models
+*.task
+*.bin
+*.pt
+
+# Cache and test files
+__pycache__/
+*.pyc
+.pytest_cache/
