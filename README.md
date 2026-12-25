@@ -1,10 +1,15 @@
 # handsfree
 
+[![DOI](https://zenodo.org/badge/github/1511697569.svg)](https://doi.org/10.5281/zenodo.25638788)
+
 Hand-free accessibility suite for **Linux / Wayland**: control the desktop cursor,
 clicks, and voice dictation using head pose, eye/mouth blinks, and click sounds
 (**Pop** = left click, **Hiss** = right click) — no hands, no keyboard. Built for
 people with LER/DORT (repetitive strain injury) to avoid strain on the hands,
 wrists, and neck.
+
+
+
 
 <div align="left">
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black"><img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" width="104"></picture>
