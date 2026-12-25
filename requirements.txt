@@ -1,0 +1,30 @@
+# ==============================================================================
+# Requirements for the Hands-Free accessibility suite.
+#
+# Python 3.10+ is required. Runtime packages first (needed to run), then the
+# dev/test extras. Pin the runtime packages to the versions used.
+#
+# IMPORTANT (system-level, NOT pip):
+#   * `python3-gi`, `gir1.2-atspi-2.0`        -> Linux accessibility bus (Wayland/X11)
+#   * `wayland-protocols`                       -> Wayland dev files (pycairo/gi build)
+#   * `libgl1` / mesa (any GL library)          -> OpenCV/PyGObject runtime link
+#   * libGL.so / libGLX.so must resolve (install libgl1-mesa-dri if needed)
+#   * PyGObject (apt: python3-gi) needs gir1.2-atspi-2.0 on Debian/Ubuntu
+#   * /dev/uinput must be writable:   sudo chmod 0666 /dev/uinput
+#   * nvidia-smi power mode for VRAM: sudo nvidia-smi -pm 1
+# ==============================================================================
+
+# --- Runtime ---
+numpy==2.5.3
+scipy==1.18.1
+opencv-contrib-python==5.0.0.93
+opencv-python==5.0.0.93
+mediapipe==1.1.0
+sounddevice==0.5.6
+faster-whisper==1.2.1
+requests==2.34.2
+evdev==2.0.0
+pillow==12.3.0
+
+# --- Dev / test ---
+pytest==9.2.0

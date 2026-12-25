@@ -79,12 +79,27 @@ if [ "$1" == "toggle-eye-click" ]; then
     exit 0
 fi
 
-# toggle voice dictation
+# 4. toggle voice dictation
 if [ "$1" == "toggle-voice" ]; then
     if pgrep -u "$USER" -f "$DAEMON_DICTATION" > /dev/null; then
         pkill -u "$USER" -SIGUSR1 -f "$DAEMON_DICTATION"
     else
         notify-send -u low "⚠️ Error" "Dictation daemon is not running."
+    fi
+    exit 0
+fi
+
+# --- 5. Toggle Gaze Tracking ---
+if [ "$1" == "toggle-gaze" ]; then
+    if [ -f "$PID_MOUSE" ]; then
+        date +%s%N > "/tmp/handsfree_gaze_trigger.txt"
+        sleep 0.15 
+        GAZE_STATE=$(cut -d'|' -f4 "$STATE_FILE" 2>/dev/null)
+        if [ "$GAZE_STATE" == "ON" ]; then
+            notify-send -u low "👀 Gaze Tracking" "ENABLED (Cursor will jump)"
+        else
+            notify-send -u low "🚫 Gaze Tracking" "DISABLED (Head only)"
+        fi
     fi
     exit 0
 fi

@@ -9,6 +9,11 @@ class Config:
     DEFAULT_MOUSE_ACTIVE = False    # mouse starts on/off?
     DEFAULT_SOUND_CLICKS = False    # sound click on/off?
     DEFAULT_EYE_CLICKS = False       # eye clicks on/off?
+    DEFAULT_GAZE_TRACKING = False   # move mouse with eye
+    
+    # --- SCREEN & CURSOR ---
+    DEFAULT_SCREEN_WIDTH = 1920   # virtual cursor max coordinate (X)
+    DEFAULT_SCREEN_HEIGHT = 1080  # virtual cursor max coordinate (Y)
     
     # --- CAMERA & VISION ---
     # The system will try to open cameras in this order. 
@@ -46,11 +51,27 @@ class Config:
     # --- DICTATION & LLM SETTINGS ---
     # Whisper Settings
     WHISPER_MODEL_SIZE = "large-v3-turbo"
+    WHISPER_COMPUTE_TYPE = "float16"
     DICTATION_SAMPLE_RATE = 48000
     
     # LLM Refinement Settings
     # If False, does not run LLM (only whisper)
-    USE_LLM_REFINEMENT = True           
+    USE_LLM_REFINEMENT = False           
     OLLAMA_URL = "http://localhost:11434/api/generate"
-    OLLAMA_MODEL = "qwen2.5:14b-instruct-q3_K_M"
+    OLLAMA_MODEL = "ornith-1.5:35b-256k"
     OLLAMA_KEEP_ALIVE = "2h"
+    LLM_SYSTEM_PROMPT = """You are an expert assistant specialized in editing voice-dictated text.
+Your task is to adjust the raw transcription:
+1. Correct grammar, syntax, punctuation errors, acentos (crase, águdo, til, etc.), and etc.
+2. Eliminate filler words and hesitation markers (e.g., 'né', 'tipo assim', 'éee', 'então', 'uhm').
+3. Keep technical terms, variable names, and code syntax intact (R, Python, etc.).
+4. Return ONLY the final corrected text. Do not add introductions, greetings, or explanations.
+5. Maintain the original language of the text. Note that the text may contain words or phrases in Portuguese, English, or a mix of both. Preserve this seamlessly.
+6. When there are words indicating punctuation (e.g., comma, parenthesis, colon, semicolon), replace the word with the actual punctuation mark.
+7. If present, remove quotes (") from the very beginning and the very end of the text.
+8. Do not make any additional comments or justifications about what you changed--only output the text."""
+    
+    # --- MAGNETIC UI SNAPPING ---
+    # Automatically pulls the cursor to the center of buttons/links to prevent neck strain
+    ENABLE_MAGNETIC_SNAP = False # it doesnt work  
+    MAGNETIC_RADIUS_PX = 35      # Radius of the "gravity well" around a button

@@ -26,6 +26,7 @@ class SharedData(ctypes.Structure):
         ('clicks_enabled', ctypes.c_bool),     # enable clicks
         ('sound_clicks_enabled', ctypes.c_bool), # enables sound clicks
         ('eye_clicks_enabled', ctypes.c_bool), # enables eyes clicks
+        ('gaze_enabled', ctypes.c_bool),       # enables eye mouse movement
         ('raw_gaze_x', ctypes.c_double),       # Eye tracking prep (X)
         ('raw_gaze_y', ctypes.c_double),       # Eye tracking prep (Y)
         ('raw_head_pitch', ctypes.c_double),   # Raw Up/Down head angle
@@ -42,33 +43,23 @@ def handle_shutdown(sig, frame):
     if _global_shared_data:
         _global_shared_data.is_running = False
         
-def write_state(is_paused, sound_en, eye_en):
-    """Writes the current state to a file so the bash wrapper can notify the Wayland user."""
-    state_str = "PAUSED" if is_paused else "ACTIVE"
-    sound_click_str = "ON" if sound_en else "OFF"
-    eye_click_str = "ON" if eye_en else "OFF"
-    with open("/tmp/handsfree.state", "w") as f:
-        f.write(f"{state_str}|{sound_click_str}|{eye_click_str}")
-    print(f"[SYSTEM] State changed to: Mouse: {state_str} | Sound clicks: {sound_click_str} | Eye Clicks: {eye_click_str}")
-
 def run_system():
     global _global_shared_data
     shared_data = mp.Value(SharedData)
     shared_data.is_running = True
-    shared_data.is_paused = not Config.DEFAULT_MOUSE_ACTIVE # System starts paused by default for safety    
+    shared_data.is_paused = not Config.DEFAULT_MOUSE_ACTIVE # System starts paused by default for safety
     shared_data.sound_clicks_enabled = Config.DEFAULT_SOUND_CLICKS
     shared_data.eye_clicks_enabled = Config.DEFAULT_EYE_CLICKS
+    shared_data.gaze_enabled = Config.DEFAULT_GAZE_TRACKING
     _global_shared_data = shared_data
-    
-    # Register initial state
-    write_state(shared_data.is_paused, shared_data.sound_clicks_enabled, shared_data.eye_clicks_enabled)
-    
+
     # intercepts signals
     signal.signal(signal.SIGINT, handle_shutdown)
     signal.signal(signal.SIGTERM, handle_shutdown)
 
-    for tmp in ["/tmp/handsfree_trigger.txt", "/tmp/handsfree_click_trigger.txt", 
-                "/tmp/handsfree_sound_trigger.txt", "/tmp/handsfree_eye_trigger.txt"]:
+    for tmp in ["/tmp/handsfree_trigger.txt", "/tmp/handsfree_click_trigger.txt",
+                "/tmp/handsfree_sound_trigger.txt", "/tmp/handsfree_eye_trigger.txt",
+                "/tmp/handsfree_gaze_trigger.txt"]:
         if os.path.exists(tmp): os.remove(tmp)
 
     # Create PID file for the bash script to manage this background daemon
@@ -83,14 +74,14 @@ def run_system():
         mp.Process(target=mouse_wayland_worker, args=(shared_data,), name="Mouse")
     ]
 
-    for p in processes: p.start()        
+    for p in processes: p.start()
     return shared_data, processes
 
 if __name__ == "__main__":
     print("\n[ HANDS-FREE SYSTEM STARTED IN BACKGROUND ]")
     try:
         shared_data, processes = run_system()
-        last_trigger, last_eye_trigger, last_sound_trigger = "", "", ""
+        last_trigger, last_eye_trigger, last_sound_trigger, last_gaze_trigger = "", "", "", ""
         
         # Main loop: Monitors the keyboard shortcut trigger file
         while shared_data.is_running:
@@ -103,7 +94,7 @@ if __name__ == "__main__":
                 if trigger and trigger != last_trigger:
                     last_trigger = trigger
                     shared_data.is_paused = not shared_data.is_paused
-                    write_state(shared_data.is_paused, shared_data.sound_clicks_enabled, shared_data.eye_clicks_enabled)
+                    print(f"[SYSTEM] Mouse tracking toggled: {'ACTIVE' if not shared_data.is_paused else 'PAUSED'}")
                     
             except FileNotFoundError:
                 pass # File not created yet, everything is fine
@@ -115,17 +106,27 @@ if __name__ == "__main__":
                 if s_trig and s_trig != last_sound_trigger:
                     last_sound_trigger = s_trig
                     shared_data.sound_clicks_enabled = not shared_data.sound_clicks_enabled
-                    write_state(shared_data.is_paused, shared_data.sound_clicks_enabled, shared_data.eye_clicks_enabled)
+                    print(f"[SYSTEM] Sound clicks: {'ON' if shared_data.sound_clicks_enabled else 'OFF'}")
             except FileNotFoundError: pass
 
-            # 3. Verifica Atalho de Olho
+            # 3. Checks eye click
             try:
                 with open("/tmp/handsfree_eye_trigger.txt", "r") as f:
                     e_trig = f.read().strip()
                 if e_trig and e_trig != last_eye_trigger:
                     last_eye_trigger = e_trig
                     shared_data.eye_clicks_enabled = not shared_data.eye_clicks_enabled
-                    write_state(shared_data.is_paused, shared_data.sound_clicks_enabled, shared_data.eye_clicks_enabled)
+                    print(f"[SYSTEM] Eye clicks: {'ON' if shared_data.eye_clicks_enabled else 'OFF'}")
+            except FileNotFoundError: pass
+            
+            # Checks eye movements
+            try:
+                with open("/tmp/handsfree_gaze_trigger.txt", "r") as f:
+                    g_trig = f.read().strip()
+                if g_trig and g_trig != last_gaze_trigger:
+                    last_gaze_trigger = g_trig
+                    shared_data.gaze_enabled = not shared_data.gaze_enabled
+                    print(f"[SYSTEM] Gaze tracking: {'ON' if shared_data.gaze_enabled else 'OFF'}")
             except FileNotFoundError: pass
             
             time.sleep(0.1) # Short sleep to prevent CPU hogging
@@ -136,5 +137,5 @@ if __name__ == "__main__":
         for p in processes:
             p.join(timeout=2.0)
             if p.is_alive(): p.terminate()
-        for f in ["/tmp/handsfree_mouse.pid", "/tmp/handsfree.state", "/tmp/handsfree_trigger.txt", "/tmp/handsfree_click_trigger.txt"]:
+        for f in ["/tmp/handsfree_mouse.pid", "/tmp/handsfree_trigger.txt", "/tmp/handsfree_click_trigger.txt", "/tmp/handsfree_gaze_trigger.txt"]:
             if os.path.exists(f): os.remove(f)

@@ -35,6 +35,7 @@ import sounddevice as sd
 import scipy.io.wavfile as wav
 from faster_whisper import WhisperModel
 from config import Config
+import re 
 
 # CONFIGURATIONS
 AUDIO_FILE = os.path.join(tempfile.gettempdir(), "dictation_temp.wav")
@@ -43,16 +44,6 @@ is_ready = False
 is_recording = False
 audio_data = []
 stream = None
-
-SYSTEM_PROMPT = """You are an expert assistant specialized in editing voice-dictated text.
-Your task is to adjust the raw transcription:
-1. Correct grammar, syntax, and punctuation errors.
-2. Eliminate filler words and hesitation markers (e.g., 'né', 'tipo assim', 'éee', 'então', 'uhm').
-3. Keep technical terms, variable names, and code syntax intact (R, Python, etc.).
-4. Return ONLY the final corrected text. Do not add introductions, greetings, or explanations.
-5. Maintain the original language of the text. Note that the text may contain words or phrases in Portuguese, English, or a mix of both. Preserve this seamlessly.
-6. When there are words indicating punctuation (e.g., comma, parenthesis, colon, semicolon), replace the word with the actual punctuation mark.
-7. If present, remove quotes (") from the very beginning and the very end of the text."""
 
 def notify_user(title, message):
     try:
@@ -161,15 +152,21 @@ def process_audio(audio_chunks):
         if Config.USE_LLM_REFINEMENT:
             payload = {
                 "model": Config.OLLAMA_MODEL,
-                "prompt": f"{SYSTEM_PROMPT}\n\nDictated text:\n\"{raw_text}\"\n\nCorrected text:",
+                "prompt": f"{Config.LLM_SYSTEM_PROMPT}\n\nDictated text:\n\"{raw_text}\"\n\nCorrected text:",
                 "stream": False,
+                "think": False,
                 "keep_alive": Config.OLLAMA_KEEP_ALIVE
             }
 
             try:
                 t1 = time.time()
                 response = requests.post(Config.OLLAMA_URL, json=payload, timeout=30)
-                final_text = response.json().get("response", "").strip()
+                final_text_raw = response.json().get("response", "").strip()
+                # final_text = re.sub(r'<think\b[^>]*>.*?</think>', '', final_text_raw, flags=re.DOTALL | re.IGNORECASE)
+                # if '</think>' in final_text.lower():
+                #    final_text = re.split(r'</think>', final_text, maxsplit=1, flags=re.IGNORECASE)[-1]
+                # final_text = final_text.strip()
+                final_text = final_text_raw.strip()
                 print(f"⏱️ LLM Refinement: {time.time() - t1:.2f}s")
             except Exception as e:
                 print(f"Ollama Warning (using raw text): {e}")
@@ -195,8 +192,8 @@ print("📌 Daemon active. Protected against shortcut signals.")
 notify_user("🤖 Dictation", "Warming up models in VRAM...")
 
 # 2. Load Whisper into GPU
-print(f"🚀 [1/2] Loading WhisperModel ({Config.WHISPER_MODEL_SIZE}) into GPU VRAM...")
-model = WhisperModel(Config.WHISPER_MODEL_SIZE, device="cuda", compute_type="float16")
+print(f"🚀 [1/2] Loading WhisperModel ({Config.WHISPER_MODEL_SIZE}) at {Config.WHISPER_COMPUTE_TYPE} into GPU VRAM...")
+model = WhisperModel(Config.WHISPER_MODEL_SIZE, device="cuda", compute_type=Config.WHISPER_COMPUTE_TYPE)
 print("✅ Whisper ready in VRAM!")
 
 time.sleep(3)
